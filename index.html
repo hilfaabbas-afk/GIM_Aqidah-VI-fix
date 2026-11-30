@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Petualangan Akhlak Mulia 3D — Semester 1 (Akidah Akhlak MI Kelas VI)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Google Fonts: Fredoka, Nunito & Amiri -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Nunito', 'sans-serif'],
+            display: ['Fredoka', 'sans-serif'],
+            arabic: ['Amiri', 'serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #064e3b;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .arabic-text {
+      font-family: 'Amiri', serif;
+      direction: rtl;
+      line-height: 2;
+    }
+
+    /* Tombol 3D Tactile */
+    .btn-3d {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(4px);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      box-shadow: 0 5px 0 #065f46;
+    }
+    .btn-emerald:active:not(:disabled) {
+      box-shadow: 0 1px 0 #065f46;
+    }
+
+    .btn-amber {
+      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+      box-shadow: 0 5px 0 #b45309;
+    }
+    .btn-amber:active:not(:disabled) {
+      box-shadow: 0 1px 0 #b45309;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.9) translateY(14px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+
+    /* Custom Scrollbar untuk modal */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(16, 185, 129, 0.1);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #10b981;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-800">
+
+  <!-- KANVAS 3D THREE.JS -->
+  <div id="canvas-container"></div>
+
+  <!-- =========================================================
+       1. HUD OVERLAY SAAT BERMAIN (TOP BAR & KONTROL SENTUH)
+       ========================================================= -->
+  <div id="hud-overlay" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+    
+    <!-- Top HUD Bar -->
+    <div class="w-full max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+      
+      <!-- Kiri: Tombol Menu & Nyawa -->
+      <div class="flex items-center gap-2">
+        <button onclick="openExitModal()" title="Kembali ke Menu Utama"
+          class="w-11 h-11 rounded-2xl bg-white/90 backdrop-blur-md border-2 border-emerald-200 shadow-md flex items-center justify-center text-emerald-900 font-bold hover:bg-emerald-50 transition">
+          🏠
+        </button>
+
+        <div class="bg-white/90 backdrop-blur-md border-2 border-rose-200 rounded-2xl px-3.5 py-2 shadow-md flex items-center gap-1.5">
+          <div id="hud-hearts" class="flex items-center gap-1 text-lg sm:text-xl">
+            <span>❤️</span><span>❤️</span><span>❤️</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tengah: Progres Orb Hikmah & Bab Aktif -->
+      <div class="order-last sm:order-none w-full sm:w-auto flex-grow max-w-md bg-white/90 backdrop-blur-md border-2 border-emerald-200 rounded-2xl px-4 py-2 shadow-md">
+        <div class="flex items-center justify-between text-xs font-extrabold text-emerald-900 mb-1">
+          <span id="hud-mode-label" class="truncate max-w-[180px]">Semester 1 (Bab 1–5)</span>
+          <span id="hud-orb-progress" class="text-amber-700">Gerbang Hikmah: 0 / 5</span>
+        </div>
+        <div class="w-full h-2.5 bg-emerald-100 rounded-full overflow-hidden">
+          <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Kanan: Poin Pahala & Kontrol Suara Islami -->
+      <div class="flex items-center gap-2">
+        <div class="bg-white/90 backdrop-blur-md border-2 border-amber-300 rounded-2xl px-3.5 py-2 shadow-md flex items-center gap-1.5 font-display font-bold text-amber-900 text-sm sm:text-base">
+          <span>✨</span>
+          <span id="hud-score">0</span>
+        </div>
+
+        <button id="btn-audio-hud" onclick="toggleAudio()" title="Musik Hijaz & Efek Suara"
+          class="w-11 h-11 rounded-2xl bg-white/90 backdrop-blur-md border-2 border-emerald-200 shadow-md flex items-center justify-center text-xl hover:bg-emerald-50 transition">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Banner Toast Notifikasi Singkat di Tengah Atas -->
+    <div id="hud-toast" class="hidden mx-auto bg-emerald-900/90 text-amber-200 border border-amber-400/50 backdrop-blur-md px-5 py-2 rounded-full font-display font-bold text-sm sm:text-base shadow-lg animate-pop">
+      +50 Poin Cahaya Kebaikan! ✨
+    </div>
+
+    <!-- Bottom Touch Controls (Mobile & Tablet Friendly) -->
+    <div class="w-full max-w-lg mx-auto flex items-center justify-between gap-4 pb-2 pointer-events-auto">
+      <button onpointerdown="moveLane(-1)"
+        class="btn-3d w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-white/85 backdrop-blur-md border-2 border-emerald-300 shadow-lg flex items-center justify-center text-3xl text-emerald-800 active:bg-emerald-100">
+        ⬅️
+      </button>
+
+      <button onpointerdown="triggerJump()"
+        class="btn-3d px-6 h-16 sm:h-20 rounded-3xl bg-amber-400/90 backdrop-blur-md border-2 border-amber-200 shadow-lg flex flex-col items-center justify-center text-amber-950 font-display font-bold active:bg-amber-300">
+        <span class="text-2xl leading-none">⬆️</span>
+        <span class="text-xs mt-1">Lompat</span>
+      </button>
+
+      <button onpointerdown="moveLane(1)"
+        class="btn-3d w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-white/85 backdrop-blur-md border-2 border-emerald-300 shadow-lg flex items-center justify-center text-3xl text-emerald-800 active:bg-emerald-100">
+        ➡️
+      </button>
+    </div>
+  </div>
+
+
+  <!-- =========================================================
+       2. LAYAR AWAL (MENU UTAMA & PILIH BAB 1-9)
+       ========================================================= -->
+  <div id="screen-start" class="fixed inset-0 z-30 bg-emerald-950/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white/95 backdrop-blur-md w-full max-w-3xl rounded-3xl border-4 border-amber-300 shadow-2xl p-5 sm:p-8 space-y-5 my-auto max-h-[94vh] overflow-y-auto custom-scroll animate-pop">
+      
+      <!-- Header Judul & Kontrol Suara -->
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center text-3xl sm:text-4xl shadow-lg shrink-0 animate-float">
+            🕌
+          </div>
+          <div>
+            <span class="inline-block px-3 py-0.5 rounded-full bg-amber-100 text-amber-800 font-extrabold text-[11px] uppercase tracking-wider">
+              Semester 1 • Akidah Akhlak MI Kelas VI (Kemenag RI)
+            </span>
+            <h1 class="font-display text-2xl sm:text-3xl font-bold text-emerald-950 leading-tight mt-0.5">
+              Petualangan Akhlak Mulia 3D
+            </h1>
+          </div>
+        </div>
+
+        <button id="btn-audio-start" onclick="toggleAudio()"
+          class="px-3.5 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 transition">
+          <span id="audio-start-icon" class="text-lg">🔊</span>
+          <span class="hidden sm:inline" id="audio-start-text">Musik Hijaz Aktif</span>
+        </button>
+      </div>
+
+      <!-- Tujuan Pembelajaran & Cara Bermain -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-emerald-50/90 border border-emerald-200 rounded-2xl p-4 text-xs sm:text-sm">
+        <div class="space-y-1">
+          <h3 class="font-display font-bold text-emerald-900 flex items-center gap-1.5">
+            <span>🎯</span> Materi Semester 1 (Bab 1–5):
+          </h3>
+          <p class="text-slate-700 leading-relaxed">
+            Mengamalkan kalimat <strong>Istigfar</strong>, meneladani Asmaul Husna <strong>Al-Ghaffar &amp; Al-'Afuww</strong>, meyakini <strong>Qada &amp; Kadar</strong>, membiasakan <strong>akhlak terpuji</strong>, serta menjauhi sifat <strong>pemarah, fasik, &amp; pilih kasih</strong>.
+          </p>
+        </div>
+        <div class="space-y-1 border-t sm:border-t-0 sm:border-l border-emerald-200 pt-2.5 sm:pt-0 sm:pl-3.5">
+          <h3 class="font-display font-bold text-emerald-900 flex items-center gap-1.5">
+            <span>🎮</span> Panduan Petualangan:
+          </h3>
+          <ul class="text-slate-700 space-y-1">
+            <li>• <strong>Kiri / Kanan / Lompat:</strong> Tombol Panah / A-D-W atau Swipe/Tap layar.</li>
+            <li>• <strong>Orb Cahaya Hikmah (🌟):</strong> Buka Gerbang Kuis Akidah Akhlak!</li>
+            <li>• <strong>Batu Sifat Tercela (🪨):</strong> Hindari sifat <em>Pemarah, Fasik, & Pilih Kasih</em>!</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Input Nama Santri & Pilihan Fokus Materi (9 Bab) -->
+      <div class="space-y-3">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="flex-1">
+            <label class="block text-xs font-extrabold text-emerald-900 uppercase mb-1">Nama Santri / Pelajar:</label>
+            <input type="text" id="input-player-name" maxlength="24" placeholder="Masukkan namamu..."
+              class="w-full px-4 py-3 rounded-2xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none font-bold text-slate-800 bg-white text-sm" />
+          </div>
+
+          <div class="flex-1">
+            <label class="block text-xs font-extrabold text-emerald-900 uppercase mb-1">Pilih Fokus Materi Semester 1 (Bab 1 – 5):</label>
+            <select id="select-chapter"
+              class="w-full px-4 py-3 rounded-2xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none font-bold text-slate-800 bg-white text-sm cursor-pointer">
+              <option value="all">🌟 Semua Bab Semester 1 (Bab 1 – 5 • 5 Gerbang Hikmah)</option>
+              <option value="1">Bab 1: Bersihkan Hati dengan Memohon Ampun (Istigfar)</option>
+              <option value="2">Bab 2: Mengenal Allah Melalui Al-Ghaffar &amp; Al-'Afuww</option>
+              <option value="3">Bab 3: Iman kepada Qada dan Kadar</option>
+              <option value="4">Bab 4: Membentuk Akhlak Karimah (Pemaaf, Tanggung Jawab, Adil, Bijaksana)</option>
+              <option value="5">Bab 5: Menghindari Akhlak Tercela (Pemarah, Fasik, Pilih Kasih)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Mulai Petualangan -->
+      <div class="pt-1 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p class="text-xs text-slate-500 font-semibold text-center sm:text-left">
+          💡 Tips: Geser mouse/sentuh layar untuk melihat sudut taman masjid 3D!
+        </p>
+        <button onclick="startGame()"
+          class="btn-3d btn-emerald text-white font-display font-bold text-lg px-8 py-4 rounded-2xl w-full sm:w-auto flex items-center justify-center gap-2.5 shadow-lg">
+          <span>🚀 Mulai Petualangan 3D</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- =========================================================
+       3. MODAL GERBANG KUIS HIKMAH (MUNCUL SAAT AMBIL ORB)
+       ========================================================= -->
+  <div id="quiz-modal" class="hidden fixed inset-0 z-40 bg-emerald-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white w-full max-w-2xl rounded-3xl border-4 border-amber-300 shadow-2xl p-5 sm:p-7 space-y-4 my-auto max-h-[92vh] overflow-y-auto custom-scroll animate-pop">
+      
+      <!-- Header Bab & Nomor Gerbang -->
+      <div class="flex items-center justify-between gap-2 border-b-2 border-emerald-100 pb-3">
+        <span id="quiz-chapter-badge" class="px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-xs sm:text-sm">
+          Bab 1 • Kalimat Istigfar
+        </span>
+        <span id="quiz-gate-counter" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-extrabold text-xs">
+          Gerbang Hikmah 1/9
+        </span>
+      </div>
+
+      <!-- Kutipan Arab / Dalil Pendek (Jika Ada) -->
+      <div id="quiz-arabic-box" class="hidden bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3.5 text-center">
+        <p id="quiz-arabic-text" class="arabic-text text-2xl sm:text-3xl text-emerald-950 font-bold"></p>
+        <p id="quiz-arabic-trans" class="text-xs font-bold text-emerald-700 mt-1"></p>
+      </div>
+
+      <!-- Pertanyaan -->
+      <h2 id="quiz-question" class="font-sans font-extrabold text-base sm:text-xl text-slate-800 leading-relaxed">
+        Memuat pertanyaan...
+      </h2>
+
+      <!-- Pilihan Jawaban -->
+      <div id="quiz-options" class="grid grid-cols-1 gap-2.5">
+        <!-- Opsi dirender JS -->
+      </div>
+
+      <!-- Kotak Penjelasan / Hikmah Setelah Dijawab -->
+      <div id="quiz-feedback" class="hidden rounded-2xl p-4 border-2 space-y-3 animate-pop">
+        <div class="flex items-start gap-3">
+          <span id="quiz-fb-icon" class="text-3xl shrink-0">🌟</span>
+          <div class="space-y-1">
+            <h4 id="quiz-fb-title" class="font-display font-bold text-base sm:text-lg">Masya Allah, Benar!</h4>
+            <p id="quiz-fb-desc" class="text-xs sm:text-sm leading-relaxed"></p>
+          </div>
+        </div>
+        <div class="flex justify-end pt-1">
+          <button onclick="resumeAfterQuiz()"
+            class="btn-3d btn-emerald text-white font-display font-bold px-6 py-2.5 rounded-2xl text-sm sm:text-base flex items-center gap-2">
+            <span>Lanjutkan Perjalanan</span>
+            <span>➡️</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- =========================================================
+       4. LAYAR AKHIR (REKAP NILAI & PREDIKAT AKHLAK)
+       ========================================================= -->
+  <div id="screen-end" class="hidden fixed inset-0 z-40 bg-emerald-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white w-full max-w-xl rounded-3xl border-4 border-amber-400 shadow-2xl p-6 sm:p-8 text-center space-y-5 my-auto animate-pop">
+      
+      <div id="end-medal" class="w-24 h-24 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 border-4 border-white shadow-xl flex items-center justify-center text-5xl mx-auto animate-float">
+        🏆
+      </div>
+
+      <div class="space-y-1">
+        <p class="text-xs font-extrabold uppercase tracking-widest text-emerald-700">
+          Hasil Petualangan Semester 1 • Akidah Akhlak Kelas VI
+        </p>
+        <h2 id="end-predicate" class="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+          Mumtaz! Teladan Akhlak Mulia
+        </h2>
+        <p class="text-sm text-slate-600">
+          Diberikan kepada ananda:
+        </p>
+        <div class="pt-1">
+          <span id="end-player-name" class="font-display text-2xl sm:text-3xl font-bold text-emerald-800 border-b-4 border-amber-300 px-5 pb-0.5 inline-block">
+            Santri Hebat
+          </span>
+        </div>
+      </div>
+
+      <!-- Statistik Nilai -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3">
+          <div class="text-xs font-bold text-amber-700">Poin Pahala</div>
+          <div id="end-score" class="font-display text-xl sm:text-2xl font-bold text-amber-900">0</div>
+        </div>
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3">
+          <div class="text-xs font-bold text-emerald-700">Nilai Kuis</div>
+          <div id="end-grade" class="font-display text-xl sm:text-2xl font-bold text-emerald-900">100</div>
+        </div>
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3">
+          <div class="text-xs font-bold text-sky-700">Kuis Benar</div>
+          <div id="end-correct" class="font-display text-xl sm:text-2xl font-bold text-sky-900">9/9</div>
+        </div>
+      </div>
+
+      <!-- Pesan Hikmah -->
+      <div id="end-message" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs sm:text-sm text-emerald-900 font-semibold leading-relaxed">
+        "Sebaik-baik kalian adalah yang paling mulia akhlaknya." (HR. Bukhari)
+      </div>
+
+      <!-- Tombol Aksi -->
+      <div class="flex flex-col sm:flex-row gap-3 pt-1">
+        <button onclick="startGame()"
+          class="btn-3d btn-amber text-amber-950 font-display font-bold py-3.5 px-6 rounded-2xl flex-1 flex items-center justify-center gap-2">
+          <span>🔄 Main Lagi</span>
+        </button>
+        <button onclick="returnToMenu()"
+          class="btn-3d btn-emerald text-white font-display font-bold py-3.5 px-6 rounded-2xl flex-1 flex items-center justify-center gap-2">
+          <span>📚 Pilih Bab Lain</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- =========================================================
+       5. MODAL KONFIRMASI KELUAR KE MENU
+       ========================================================= -->
+  <div id="exit-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 border-2 border-emerald-200 shadow-2xl text-center space-y-4 animate-pop">
+      <div class="text-4xl">🕌</div>
+      <h3 class="font-display text-xl font-bold text-slate-900">Kembali ke Menu Utama?</h3>
+      <p class="text-sm text-slate-600">
+        Perjalanan di taman masjid akan diulang jika kamu kembali ke menu pilihan bab.
+      </p>
+      <div class="flex gap-3 pt-1">
+        <button onclick="closeExitModal()" class="flex-1 py-3 rounded-2xl font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          Lanjut Main
+        </button>
+        <button onclick="confirmExitToMenu()" class="flex-1 py-3 rounded-2xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+          Ya, Ke Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- =========================================================
+       SCRIPT UTAMA: AUDIO ISLAMI SINTETIS, BANK SOAL 9 BAB, & THREE.JS
+       ========================================================= -->
+  <script>
+    // =========================================================================
+    // BAGIAN B: BANK SOAL LENGKAP SEMESTER 1 (BAB 1 - 5 AKIDAH AKHLAK MI VI)
+    // =========================================================================
+    const CHAPTER_NAMES = {
+      1: "Bab 1 • Bersihkan Hati dengan Istigfar",
+      2: "Bab 2 • Asmaul Husna (Al-Ghaffar & Al-'Afuww)",
+      3: "Bab 3 • Iman kepada Qada dan Kadar",
+      4: "Bab 4 • Membentuk Akhlak Karimah",
+      5: "Bab 5 • Menghindari Akhlak Tercela"
+    };
+
+    const QUESTION_BANK = [
+      // --- BAB 1: BERSIHKAN HATI DENGAN MEMOHON AMPUN (ISTIGFAR) ---
+      {
+        chapter: 1,
+        arabic: "أَسْتَغْفِرُ اللهَ الْعَظِيْمَ",
+        trans: "Astaghfirullahal 'azhim",
+        question: "Apa arti dari lafal kalimat thayyibah Istigfar di atas?",
+        options: [
+          "Aku memohon ampun kepada Allah Yang Maha Agung",
+          "Tiada Tuhan selain Allah Yang Maha Esa",
+          "Segala puji bagi Allah Tuhan semesta alam",
+          "Sesungguhnya kami milik Allah dan kepada-Nya kembali"
+        ],
+        correct: 0,
+        explanation: "Astaghfirullahal 'azhim artinya 'Aku memohon ampun kepada Allah Yang Maha Agung'. Rasulullah saw. beristigfar lebih dari 70 hingga 100 kali setiap hari."
+      },
+      {
+        chapter: 1,
+        question: "Manakah di bawah ini yang termasuk keutamaan membiasakan membaca kalimat Istigfar dalam kehidupan sehari-hari?",
+        options: [
+          "Dihapuskan dosa-dosanya, dilapangkan hatinya, dan dimudahkan jalan keluar dari kesulitan",
+          "Membuat seseorang bebas berbuat salah tanpa perlu merasa menyesal",
+          "Menjadikan seseorang merasa paling suci dibandingkan teman lainnya",
+          "Menghilangkan kewajiban melaksanakan salat fardu lima waktu"
+        ],
+        correct: 0,
+        explanation: "Membaca istigfar dengan tulus (taubatan nasuha) akan menggugurkan dosa, menenangkan hati yang gelisah, serta mendatangkan keberkahan rezeki dan kemudahan."
+      },
+      {
+        chapter: 1,
+        question: "Kapan waktu yang sangat dianjurkan bagi seorang muslim untuk mengucapkan kalimat Istigfar?",
+        options: [
+          "Setelah selesai melaksanakan salat fardu, saat menyadari berbuat khilaf/dosa, serta pada waktu sahur",
+          "Hanya ketika sudah berusia lanjut saja",
+          "Saat sedang marah besar sambil membentak teman",
+          "Ketika berhasil menyontek saat ujian madrasah"
+        ],
+        correct: 0,
+        explanation: "Istigfar dianjurkan dibaca setiap selesai salat fardu, ketika terlanjur melakukan kekhilafan/dosa, saat berzikir pagi-petang, dan di waktu sahur."
+      },
+
+      // --- BAB 2: ASMAUL HUSNA (AL-GHAFFAR & AL-'AFUWW) ---
+      {
+        chapter: 2,
+        question: "Apa perbedaan utama antara Asmaul Husna Al-Ghaffar dan Al-'Afuww?",
+        options: [
+          "Al-Ghaffar berarti Maha Pengampun (menutupi dosa hamba), sedangkan Al-'Afuww berarti Maha Pemaaf (menghapus bersih catatan dosa hingga tak berbekas)",
+          "Al-Ghaffar hanya mengampuni dosa kecil, sedangkan Al-'Afuww hanya untuk malaikat",
+          "Al-Ghaffar berarti Maha Esa, sedangkan Al-'Afuww berarti Maha Dibutuhkan",
+          "Al-Ghaffar berarti Maha Pemarah, sedangkan Al-'Afuww berarti Maha Bijaksana"
+        ],
+        correct: 0,
+        explanation: "Al-Ghaffar menutupi dosa hamba-Nya di dunia dan akhirat, sedangkan Al-'Afuww menghapus catatan dosa tersebut seakan-akan tidak pernah dilakukan sama sekali."
+      },
+      {
+        chapter: 2,
+        question: "Sikap seorang pelajar MI kelas VI yang meneladani Asmaul Husna Al-Ghaffar dan Al-'Afuww adalah...",
+        options: [
+          "Mudah memaafkan kesalahan teman dan tidak mengungkit-ungkit keburukannya di masa lalu",
+          "Menyimpan dendam hingga teman tersebut merasakan balasan yang setimpal",
+          "Menyebarkan aib teman kepada seluruh siswa di sekolah",
+          "Menolak berdamai meskipun teman sudah meminta maaf dengan tulus"
+        ],
+        correct: 0,
+        explanation: "Meneladani Al-Ghaffar dan Al-'Afuww diwujudkan dengan berlapang dada memaafkan kesalahan orang lain serta menutupi aib saudara kita."
+      },
+      {
+        chapter: 2,
+        question: "Ketika kita bertaubat dengan sungguh-sungguh, Allah Swt. tidak hanya mengampuni tetapi juga menghapus catatan kesalahan kita karena Allah memiliki sifat...",
+        options: [
+          "Al-'Afuww (Yang Maha Pemaaf)",
+          "Al-Muntaqim (Yang Maha Pemberi Balasan)",
+          "Al-Qahhar (Yang Maha Perkasa)",
+          "Al-Mutakabbir (Yang Maha Megah)"
+        ],
+        correct: 0,
+        explanation: "Al-'Afuww berasal dari kata 'afwun yang bermakna menghapus hingga hilang tak berbekas, sehingga hamba yang bertaubat kembali bersih dari noda dosa."
+      },
+
+      // --- BAB 3: IMAN KEPADA QADA DAN KADAR ---
+      {
+        chapter: 3,
+        question: "Ketetapan atau keputusan Allah Swt. sejak zaman azali sebelum alam semesta diciptakan disebut...",
+        options: [
+          "Qada",
+          "Kadar",
+          "Ikhtiar",
+          "Tawakal"
+        ],
+        correct: 0,
+        explanation: "Qada adalah ketetapan Allah sejak zaman azali, sedangkan Kadar adalah perwujudan atau ukuran nyata dari ketetapan Allah tersebut pada makhluk-Nya."
+      },
+      {
+        chapter: 3,
+        question: "Ahmad ingin meraih nilai terbaik dalam ujian madrasah. Urutan sikap beriman kepada Qada dan Kadar yang benar adalah...",
+        options: [
+          "Berikhtiar (belajar sungguh-sungguh), berdoa kepada Allah, lalu bertawakal menerima hasilnya",
+          "Langsung bertawakal tidur di rumah tanpa perlu belajar maupun berdoa",
+          "Belajar keras dengan sombong tanpa mau berdoa kepada Allah Swt.",
+          "Menyontek jawaban teman karena menganggap hal itu sudah menjadi takdir"
+        ],
+        correct: 0,
+        explanation: "Takdir mu'allaq dapat diupayakan melalui ikhtiar (usaha sungguh-sungguh) yang disertai doa, kemudian hasilnya diserahkan sepenuhnya kepada Allah (tawakal)."
+      },
+      {
+        chapter: 3,
+        question: "Kelahiran, jenis kelamin, dan waktu kematian manusia merupakan contoh ketetapan Allah Swt. yang tidak dapat diubah oleh usaha manusia, yang disebut...",
+        options: [
+          "Takdir Mubram",
+          "Takdir Mu'allaq",
+          "Ikhtiar Maksimal",
+          "Sunnatullah Mu'allaq"
+        ],
+        correct: 0,
+        explanation: "Takdir Mubram adalah takdir yang pasti terjadi dan tidak dapat diubah oleh siapa pun, sedangkan Takdir Mu'allaq (seperti kepandaian & kesehatan) dapat diupayakan melalui ikhtiar dan doa."
+      },
+
+      // --- BAB 4: MEMBENTUK AKHLAK KARIMAH (PEMAAF, TANGGUNG JAWAB, ADIL, BIJAKSANA) ---
+      {
+        chapter: 4,
+        question: "Meletakkan sesuatu pada tempatnya dan memberikan hak kepada setiap orang secara seimbang tanpa pilih kasih merupakan pengertian dari akhlak terpuji...",
+        options: [
+          "Adil",
+          "Pemaaf",
+          "Fasik",
+          "Pemarah"
+        ],
+        correct: 0,
+        explanation: "Adil berarti menempatkan sesuatu pada proporsinya dan tidak berat sebelah. Allah Swt. memerintahkan umat Islam untuk selalu berlaku adil (Q.S. An-Nahl: 90)."
+      },
+      {
+        chapter: 4,
+        question: "Ketika tidak sengaja menjatuhkan dan mematahkan penggaris milik teman, sikap Tanggung Jawab yang harus dilakukan adalah...",
+        options: [
+          "Mengakui kesalahan dengan jujur, meminta maaf, dan menggantinya dengan penggaris baru",
+          "Menyembunyikan patahan penggaris di bawah meja agar tidak ketahuan",
+          "Menuduh teman lain yang duduk di sebelahnya",
+          "Pura-pura tidak tahu saat teman mencari penggarisnya"
+        ],
+        correct: 0,
+        explanation: "Tanggung jawab adalah kesadaran menanggung segala akibat dari perbuatan sendiri dengan berani mengakui kesalahan dan memperbaikinya."
+      },
+      {
+        chapter: 4,
+        question: "Sebagai ketua kelas VI, Fatimah mendengarkan penjelasan dari kedua temannya yang berselisih sebelum mengambil keputusan yang tepat dan menenangkan keduanya. Sikap Fatimah mencerminkan akhlak terpuji...",
+        options: [
+          "Bijaksana",
+          "Pilih Kasih",
+          "Pemarah",
+          "Fasik"
+        ],
+        correct: 0,
+        explanation: "Bijaksana berarti cermat, teliti, dan menggunakan akal budi yang jernih dalam memutuskan suatu persoalan sehingga mendatangkan kemaslahatan bagi semua pihak."
+      },
+
+      // --- BAB 5: MENGHINDARI AKHLAK TERCELA (PEMARAH, FASIK, PILIH KASIH) ---
+      {
+        chapter: 5,
+        question: "Orang yang mengetahui perintah dan larangan Allah Swt., tetapi sengaja melanggarnya dan keluar dari ketaatan kepada-Nya disebut orang yang...",
+        options: [
+          "Fasik",
+          "Bijaksana",
+          "Pemaaf",
+          "Tawakal"
+        ],
+        correct: 0,
+        explanation: "Fasik secara bahasa berarti keluar dari ketaatan. Orang fasik tahu aturan agama yang benar, namun sengaja melanggarnya untuk mengikuti hawa nafsu."
+      },
+      {
+        chapter: 5,
+        question: "Dalam hadis riwayat Bukhari dan Muslim, ketika ada seorang sahabat meminta nasihat singkat kepada Rasulullah saw., beliau berpesan berulang kali agar menjauhi sifat...",
+        options: [
+          "Pemarah (Laa taghdhab / Janganlah engkau marah)",
+          "Pemaaf kepada sesama muslim",
+          "Dermawan kepada fakir miskin",
+          "Sabar dalam menuntut ilmu"
+        ],
+        correct: 0,
+        explanation: "Rasulullah saw. bersabda 'Laa taghdhab' (Jangan marah) karena marah berasal dari bisikan setan yang merusak akal sehat dan persaudaraan."
+      },
+      {
+        chapter: 5,
+        question: "Membeda-bedakan perlakuan terhadap teman hanya karena status kekayaan, suku, atau kedekatan pribadi merupakan perbuatan tercela yang disebut...",
+        options: [
+          "Pilih Kasih",
+          "Adil",
+          "Bijaksana",
+          "Tanggung Jawab"
+        ],
+        correct: 0,
+        explanation: "Pilih kasih adalah sikap tidak adil yang memicu kecemburuan sosial, permusuhan, dan retaknya persaudaraan di lingkungan madrasah maupun masyarakat."
+      }
+    ];
+
+
+    // =========================================================================
+    // BAGIAN C: ENGINE 3D THREE.JS (TAMAN MASJID / OASIS, SANTRI, ORB & RINTANGAN)
+    // =========================================================================
+    let scene, camera, renderer;
+    let playerGroup, leftArm, rightArm, leftLeg, rightLeg;
+    let roadTiles = [];
+    let sceneryObjects = [];
+    let interactiveItems = []; // Orb Hikmah & Batu Sifat Tercela
+    let particles = [];
+
+    // Posisi Jalur: -2.6 (Kiri), 0 (Tengah), +2.6 (Kanan)
+    const LANES = [-2.6, 0, 2.6];
+
+    let state = {
+      status: 'menu', // 'menu', 'playing', 'quiz', 'gameover'
+      playerName: 'Santri Hebat',
+      selectedChapter: 'all',
+      currentLane: 1, // 0 = Kiri, 1 = Tengah, 2 = Kanan
+      targetX: 0,
+      playerY: 0,
+      velocityY: 0,
+      isJumping: false,
+      score: 0,
+      hearts: 3,
+      speed: 0.24,
+      distanceTraveled: 0,
+      nextSpawnDist: 16,
+      quizPool: [],
+      quizIndex: 0,
+      correctAnswers: 0,
+      totalQuizAnswered: 0,
+      currentQuestionObj: null,
+      quizLocked: false,
+      cameraYaw: 0,
+      cameraPitch: 0.28,
+      isDraggingCam: false,
+      prevPointer: { x: 0, y: 0 },
+      touchStart: { x: 0, y: 0 }
+    };
+
+    const SINFUL_LABELS = ["Pemarah", "Fasik", "Pilih Kasih"];
+
+    function initThreeJS() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x87ceeb); // Langit biru cerah oasis
+      scene.fog = new THREE.FogExp2(0xd1fae5, 0.014);
+
+      camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 160);
+      camera.position.set(0, 4.5, 8.5);
+      camera.lookAt(0, 1.5, -10);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Pencahayaan Cerah & Hangat
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x065f46, 0.85);
+      hemiLight.position.set(0, 30, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+      dirLight.position.set(14, 24, 12);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 1;
+      dirLight.shadow.camera.far = 70;
+      const d = 18;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      buildEnvironment();
+      buildPlayerCharacter();
+      setupControls();
+    }
+
+    // Membangun Lingkungan Taman Masjid & Kubah di Kejauhan
+    function buildEnvironment() {
+      // Hamparan Rumput Taman Hijau Zamrud
+      const groundGeo = new THREE.PlaneGeometry(160, 220);
+      const groundMat = new THREE.MeshLambertMaterial({ color: 0x10b981 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(0, -0.05, -60);
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Jalur Setapak Marmer Bercahaya (3 Jalur)
+      const pathGeo = new THREE.BoxGeometry(8.6, 0.12, 180);
+      const pathMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        roughness: 0.4,
+        metalness: 0.1
+      });
+      const pathMesh = new THREE.Mesh(pathGeo, pathMat);
+      pathMesh.position.set(0, 0.01, -55);
+      pathMesh.receiveShadow = true;
+      scene.add(pathMesh);
+
+      // Garis Pembatas Emas Antar Jalur
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+      [-1.3, 1.3, -4.2, 4.2].forEach(xPos => {
+        const lineGeo = new THREE.BoxGeometry(0.12, 0.14, 180);
+        const line = new THREE.Mesh(lineGeo, lineMat);
+        line.position.set(xPos, 0.02, -55);
+        scene.add(line);
+      });
+
+      // Ubin Segmen Jalan Bergerak untuk Efek Kecepatan
+      for (let i = 0; i < 18; i++) {
+        const zPos = 10 - i * 8;
+        const tileGroup = new THREE.Group();
+        tileGroup.position.set(0, 0.03, zPos);
+
+        const stripGeo = new THREE.BoxGeometry(8.2, 0.02, 0.25);
+        const stripMat = new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.35 });
+        const strip = new THREE.Mesh(stripGeo, stripMat);
+        tileGroup.add(strip);
+
+        scene.add(tileGroup);
+        roadTiles.push(tileGroup);
+      }
+
+      // Dekorasi Pinggir Jalan: Pohon Kurma/Taman & Lentera Islami
+      for (let i = 0; i < 16; i++) {
+        const zPos = 8 - i * 9;
+        [-1, 1].forEach(side => {
+          const propGroup = new THREE.Group();
+          const xPos = side * (6.2 + (i % 2) * 1.4);
+          propGroup.position.set(xPos, 0, zPos);
+
+          if (i % 2 === 0) {
+            // Pohon Taman Rindang
+            const trunk = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.22, 0.32, 2.2, 8),
+              new THREE.MeshLambertMaterial({ color: 0x78350f })
+            );
+            trunk.position.y = 1.1;
+            trunk.castShadow = true;
+            propGroup.add(trunk);
+
+            const crown1 = new THREE.Mesh(
+              new THREE.DodecahedronGeometry(1.3, 1),
+              new THREE.MeshLambertMaterial({ color: 0x047857 })
+            );
+            crown1.position.y = 2.7;
+            crown1.castShadow = true;
+            propGroup.add(crown1);
+
+            const crown2 = new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.95, 1),
+              new THREE.MeshLambertMaterial({ color: 0x059669 })
+            );
+            crown2.position.set(0.4, 3.3, 0.2);
+            propGroup.add(crown2);
+          } else {
+            // Tiang Lentera Islami Bercahaya Emas
+            const pole = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.08, 0.14, 2.8, 8),
+              new THREE.MeshStandardMaterial({ color: 0x064e3b, metalness: 0.5 })
+            );
+            pole.position.y = 1.4;
+            propGroup.add(pole);
+
+            const lantern = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.38, 0),
+              new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+            );
+            lantern.position.y = 2.95;
+            propGroup.add(lantern);
+          }
+
+          scene.add(propGroup);
+          sceneryObjects.push(propGroup);
+        });
+      }
+
+      // Masjid Megah Berkubah Emas di Kejauhan (Landmark Tujuan)
+      const mosqueGroup = new THREE.Group();
+      mosqueGroup.position.set(0, 0, -95);
+
+      // Badan Utama Masjid
+      const bodyMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 9, 12),
+        new THREE.MeshLambertMaterial({ color: 0xffffff })
+      );
+      bodyMesh.position.y = 4.5;
+      mosqueGroup.add(bodyMesh);
+
+      // Kubah Utama Emas
+      const mainDome = new THREE.Mesh(
+        new THREE.SphereGeometry(5.2, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.4, roughness: 0.3 })
+      );
+      mainDome.position.set(0, 9, 0);
+      mosqueGroup.add(mainDome);
+
+      // Puncak Bulan Sabit / Spire
+      const spire = new THREE.Mesh(
+        new THREE.ConeGeometry(0.35, 2.2, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      spire.position.set(0, 15, 0);
+      mosqueGroup.add(spire);
+
+      // Dua Menara Samping
+      [-12.5, 12.5].forEach(mx => {
+        const minaret = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.1, 1.3, 16, 12),
+          new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
+        );
+        minaret.position.set(mx, 8, 1);
+        mosqueGroup.add(minaret);
+
+        const topDome = new THREE.Mesh(
+          new THREE.ConeGeometry(1.4, 3, 12),
+          new THREE.MeshStandardMaterial({ color: 0x059669 })
+        );
+        topDome.position.set(mx, 17.5, 1);
+        mosqueGroup.add(topDome);
+      });
+
+      scene.add(mosqueGroup);
+    }
+
+    // Membangun Karakter Pemain (Santri / Pelajar MI Berpeci)
+    function buildPlayerCharacter() {
+      playerGroup = new THREE.Group();
+      playerGroup.position.set(0, 0, 2);
+
+      // Kaki Kiri & Kanan
+      const legGeo = new THREE.BoxGeometry(0.26, 0.75, 0.28);
+      const legMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      leftLeg = new THREE.Mesh(legGeo, legMat);
+      leftLeg.position.set(-0.2, 0.38, 0);
+      leftLeg.castShadow = true;
+      playerGroup.add(leftLeg);
+
+      rightLeg = new THREE.Mesh(legGeo, legMat);
+      rightLeg.position.set(0.2, 0.38, 0);
+      rightLeg.castShadow = true;
+      playerGroup.add(rightLeg);
+
+      // Baju Koko / Gamis Hijau Zamrud
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.76, 0.95, 0.44),
+        new THREE.MeshLambertMaterial({ color: 0x059669 })
+      );
+      torso.position.y = 1.2;
+      torso.castShadow = true;
+      playerGroup.add(torso);
+
+      // Aksen Kerah & Kancing Emas
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.75, 0.46),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      trim.position.y = 1.25;
+      playerGroup.add(trim);
+
+      // Lengan Kiri & Kanan
+      const armGeo = new THREE.BoxGeometry(0.22, 0.75, 0.22);
+      const armMat = new THREE.MeshLambertMaterial({ color: 0x10b981 });
+      leftArm = new THREE.Mesh(armGeo, armMat);
+      leftArm.position.set(-0.52, 1.22, 0);
+      playerGroup.add(leftArm);
+
+      rightArm = new THREE.Mesh(armGeo, armMat);
+      rightArm.position.set(0.52, 1.22, 0);
+      playerGroup.add(rightArm);
+
+      // Kepala
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 16, 16),
+        new THREE.MeshLambertMaterial({ color: 0xfde68a })
+      );
+      head.position.y = 2.02;
+      head.castShadow = true;
+      playerGroup.add(head);
+
+      // Peci Hitam Nasional / Santri
+      const peci = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.33, 0.35, 0.28, 16),
+        new THREE.MeshLambertMaterial({ color: 0x0f172a })
+      );
+      peci.position.y = 2.32;
+      playerGroup.add(peci);
+
+      scene.add(playerGroup);
+    }
+
+    // Membuat Tekstur Label Kanvas untuk Rintangan Batu Sifat Tercela
+    function createWarningSignTexture(text) {
+      const cvs = document.createElement('canvas');
+      cvs.width = 256;
+      cvs.height = 128;
+      const ctx = cvs.getContext('2d');
+
+      ctx.fillStyle = '#991b1b';
+      ctx.beginPath();
+      ctx.roundRect(8, 8, 240, 112, 24);
+      ctx.fill();
+
+      ctx.strokeStyle = '#fca5a5';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 66);
+
+      const texture = new THREE.CanvasTexture(cvs);
+      return texture;
+    }
+
+    // Memunculkan Item di Jalur (Orb Cahaya Hikmah atau Batu Sifat Tercela)
+    function spawnRowItems() {
+      const zSpawn = -68;
+      // Pilih jalur untuk Orb Cahaya Hikmah (Gerbang Ujian) atau Bintang Kebaikan
+      const orbLane = Math.floor(Math.random() * 3);
+      const isGateOrb = (state.quizIndex < state.quizPool.length) && (Math.random() < 0.65);
+
+      // 1. Spawn Orb Cahaya / Bintang Kebaikan
+      const orbGroup = new THREE.Group();
+      orbGroup.position.set(LANES[orbLane], 1.15, zSpawn);
+
+      if (isGateOrb) {
+        // Orb Cahaya Hikmah Besar (Bercahaya Emas & Cincin Zamrud -> Memicu Soal Kuis)
+        const core = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.65, 1),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+        );
+        orbGroup.add(core);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.95, 0.08, 10, 24),
+          new THREE.MeshBasicMaterial({ color: 0x10b981 })
+        );
+        orbGroup.add(ring);
+
+        orbGroup.userData = { type: 'hikmah_orb', collected: false, ring: ring };
+      } else {
+        // Orb Poin Pahala Kecil (Cahaya Hijau Zamrud)
+        const star = new THREE.Mesh(
+          new THREE.SphereGeometry(0.45, 14, 14),
+          new THREE.MeshBasicMaterial({ color: 0x34d399 })
+        );
+        orbGroup.add(star);
+        orbGroup.userData = { type: 'bonus_orb', collected: false };
+      }
+
+      scene.add(orbGroup);
+      interactiveItems.push(orbGroup);
+
+      // 2. Spawn Batu Sifat Tercela di jalur lain (maksimal 1 atau 2 batu agar selalu ada jalan aman)
+      const otherLanes = [0, 1, 2].filter(l => l !== orbLane);
+      const rockLane = otherLanes[Math.floor(Math.random() * otherLanes.length)];
+
+      const rockGroup = new THREE.Group();
+      rockGroup.position.set(LANES[rockLane], 0, zSpawn);
+
+      const rockMesh = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.85, 0),
+        new THREE.MeshLambertMaterial({ color: 0x475569 })
+      );
+      rockMesh.position.y = 0.75;
+      rockMesh.castShadow = true;
+      rockGroup.add(rockMesh);
+
+      // Papan Nama Sifat Tercela (Pemarah, Fasik, Pilih Kasih)
+      const labelText = SINFUL_LABELS[Math.floor(Math.random() * SINFUL_LABELS.length)];
+      const signBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.7, 0.85),
+        new THREE.MeshBasicMaterial({ map: createWarningSignTexture(labelText), side: THREE.DoubleSide })
+      );
+      signBoard.position.set(0, 1.85, 0);
+      rockGroup.add(signBoard);
+
+      rockGroup.userData = { type: 'bad_rock', label: labelText, hit: false };
+      scene.add(rockGroup);
+      interactiveItems.push(rockGroup);
+    }
+
+    // Efek Partikel Cahaya Emas & Hijau Zamrud
+    function spawnCelebrationParticles(pos, colorHex = 0xfbbf24, count = 24) {
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 8, 8),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? colorHex : 0x10b981 })
+        );
+        p.position.copy(pos);
+        p.position.y += 1.0;
+
+        p.userData = {
+          vx: (Math.random() - 0.5) * 0.25,
+          vy: Math.random() * 0.25 + 0.08,
+          vz: (Math.random() - 0.5) * 0.25,
+          life: 1.0
+        };
+        scene.add(p);
+        particles.push(p);
+      }
+    }
+
+
+    // =========================================================================
+    // BAGIAN D: KONTROL PEMAIN (KEYBOARD, SWIPE/TAP, & KAMERA MOUSE)
+    // =========================================================================
+    function moveLane(dir) {
+      if (state.status !== 'playing') return;
+      const next = Math.max(0, Math.min(2, state.currentLane + dir));
+      if (next !== state.currentLane) {
+        state.currentLane = next;
+        state.targetX = LANES[state.currentLane];
+        audioEngine.playMoveSFX();
+      }
+    }
+
+    function triggerJump() {
+      if (state.status !== 'playing') return;
+      if (!state.isJumping) {
+        state.isJumping = true;
+        state.velocityY = 0.29;
+        audioEngine.playMoveSFX();
+      }
+    }
+
+    function setupControls() {
+      // Keyboard Arrow & WASD
+      window.addEventListener('keydown', (e) => {
+        if (state.status !== 'playing') return;
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          moveLane(-1);
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          moveLane(1);
+        } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+          triggerJump();
+        }
+      });
+
+      // Mouse & Touch untuk Kamera Sudut Pandang + Swipe Gerak
+      const dom = renderer.domElement;
+
+      dom.addEventListener('mousedown', (e) => {
+        state.isDraggingCam = true;
+        state.prevPointer = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('mouseup', () => {
+        state.isDraggingCam = false;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!state.isDraggingCam) return;
+        const dx = e.clientX - state.prevPointer.x;
+        const dy = e.clientY - state.prevPointer.y;
+        state.cameraYaw = Math.max(-0.45, Math.min(0.45, state.cameraYaw - dx * 0.003));
+        state.cameraPitch = Math.max(0.15, Math.min(0.55, state.cameraPitch + dy * 0.003));
+        state.prevPointer = { x: e.clientX, y: e.clientY };
+      });
+
+      // Touch Swipe di Layar Sentuh
+      dom.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          state.touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+      }, { passive: true });
+
+      dom.addEventListener('touchend', (e) => {
+        if (e.changedTouches.length === 1 && state.status === 'playing') {
+          const dx = e.changedTouches[0].clientX - state.touchStart.x;
+          const dy = e.changedTouches[0].clientY - state.touchStart.y;
+          if (Math.abs(dx) > 30 || Math.abs(dy) > 30) {
+            if (Math.abs(dx) > Math.abs(dy)) {
+              moveLane(dx > 0 ? 1 : -1);
+            } else if (dy < -30) {
+              triggerJump();
+            }
+          }
+        }
+      }, { passive: true });
+
+      // Resize Responsif
+      window.addEventListener('resize', () => {
+        const container = document.getElementById('canvas-container');
+        if (!container || !camera || !renderer) return;
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+    }
+
+
+    // =========================================================================
+    // BAGIAN E: ALUR PERMAINAN, KUIS INTERAKTIF & HUD
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function showToast(msg, isWarning = false) {
+      const toast = document.getElementById('hud-toast');
+      toast.textContent = msg;
+      toast.className = isWarning
+        ? "mx-auto bg-rose-900/95 text-rose-100 border border-rose-400 backdrop-blur-md px-5 py-2 rounded-full font-display font-bold text-xs sm:text-sm shadow-lg animate-pop"
+        : "mx-auto bg-emerald-900/95 text-amber-200 border border-amber-400 backdrop-blur-md px-5 py-2 rounded-full font-display font-bold text-xs sm:text-sm shadow-lg animate-pop";
+      toast.classList.remove('hidden');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    function updateHUD() {
+      // Nyawa
+      const heartsEl = document.getElementById('hud-hearts');
+      let hStr = '';
+      for (let i = 0; i < 3; i++) {
+        hStr += i < state.hearts ? '<span>❤️</span>' : '<span class="opacity-30 grayscale">🖤</span>';
+      }
+      heartsEl.innerHTML = hStr;
+
+      // Skor
+      document.getElementById('hud-score').textContent = state.score;
+
+      // Progres Orb Hikmah
+      const totalQ = state.quizPool.length;
+      const doneQ = state.totalQuizAnswered;
+      document.getElementById('hud-orb-progress').textContent = `Gerbang Hikmah: ${doneQ} / ${totalQ}`;
+      const pct = totalQ > 0 ? Math.round((doneQ / totalQ) * 100) : 0;
+      document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+    }
+
+    function startGame() {
+      const nameVal = document.getElementById('input-player-name').value.trim();
+      state.playerName = nameVal || "Santri Hebat";
+      state.selectedChapter = document.getElementById('select-chapter').value;
+
+      // Siapkan Soal Sesuai Pilihan Bab Semester 1 (Bab 1 - 5)
+      let filtered = [];
+      if (state.selectedChapter === 'all') {
+        // Ambil 1 soal acak dari masing-masing Bab 1 sampai 5 (total 5 Gerbang Hikmah)
+        for (let ch = 1; ch <= 5; ch++) {
+          const chQuestions = QUESTION_BANK.filter(q => q.chapter === ch);
+          const picked = chQuestions[Math.floor(Math.random() * chQuestions.length)];
+          filtered.push(picked);
+        }
+        document.getElementById('hud-mode-label').textContent = "Semua Bab Semester 1 (Bab 1–5)";
+      } else {
+        const chNum = parseInt(state.selectedChapter, 10);
+        filtered = shuffleArray(QUESTION_BANK.filter(q => q.chapter === chNum));
+        document.getElementById('hud-mode-label').textContent = CHAPTER_NAMES[chNum];
+      }
+
+      // Acak opsi jawaban tiap soal
+      state.quizPool = filtered.map(q => {
+        const mapped = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correct }));
+        const shuffled = shuffleArray(mapped);
+        return {
+          ...q,
+          options: shuffled.map(o => o.text),
+          correct: shuffled.findIndex(o => o.isCorrect)
+        };
+      });
+
+      // Reset State
+      state.status = 'playing';
+      state.currentLane = 1;
+      state.targetX = 0;
+      state.playerY = 0;
+      state.velocityY = 0;
+      state.isJumping = false;
+      state.score = 0;
+      state.hearts = 3;
+      state.speed = 0.25;
+      state.distanceTraveled = 0;
+      state.nextSpawnDist = 14;
+      state.quizIndex = 0;
+      state.correctAnswers = 0;
+      state.totalQuizAnswered = 0;
+
+      // Bersihkan item lama di scene
+      interactiveItems.forEach(item => scene.remove(item));
+      interactiveItems = [];
+
+      playerGroup.position.set(0, 0, 2);
+
+      // Tampilkan HUD & Sembunyikan Modal
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('screen-end').classList.add('hidden');
+      document.getElementById('quiz-modal').classList.add('hidden');
+      document.getElementById('hud-overlay').classList.remove('hidden');
+
+      updateHUD();
+      audioEngine.startBGM();
+      showToast("Kumpulkan Orb Cahaya Hikmah 🌟 & Hindari Batu Sifat Tercela!");
+    }
+
+    // Membuka Kartu Kuis Hikmah saat Pemain Menyentuh Orb Cahaya
+    function openQuizGate() {
+      if (state.quizIndex >= state.quizPool.length) {
+        finishGame();
+        return;
+      }
+
+      state.status = 'quiz';
+      state.quizLocked = false;
+      const q = state.quizPool[state.quizIndex];
+      state.currentQuestionObj = q;
+
+      document.getElementById('quiz-chapter-badge').textContent = CHAPTER_NAMES[q.chapter];
+      document.getElementById('quiz-gate-counter').textContent = `Gerbang Hikmah ${state.quizIndex + 1} / ${state.quizPool.length}`;
+
+      const arabicBox = document.getElementById('quiz-arabic-box');
+      if (q.arabic) {
+        arabicBox.classList.remove('hidden');
+        document.getElementById('quiz-arabic-text').textContent = q.arabic;
+        document.getElementById('quiz-arabic-trans').textContent = q.trans || '';
+      } else {
+        arabicBox.classList.add('hidden');
+      }
+
+      document.getElementById('quiz-question').textContent = q.question;
+      document.getElementById('quiz-feedback').classList.add('hidden');
+
+      const optionsDiv = document.getElementById('quiz-options');
+      const letters = ['A', 'B', 'C', 'D'];
+      optionsDiv.innerHTML = q.options.map((opt, idx) => `
+        <button id="q-opt-${idx}" onclick="submitQuizAnswer(${idx})"
+          class="w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-slate-200 hover:border-emerald-400 bg-slate-50 hover:bg-emerald-50/70 transition flex items-center gap-3">
+          <span class="w-8 h-8 rounded-xl bg-white border-2 border-slate-200 font-display font-bold text-slate-700 flex items-center justify-center shrink-0">
+            ${letters[idx]}
+          </span>
+          <span class="font-bold text-slate-800 text-xs sm:text-base leading-snug">${opt}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('quiz-modal').classList.remove('hidden');
+    }
+
+    function submitQuizAnswer(selectedIdx) {
+      if (state.quizLocked) return;
+      state.quizLocked = true;
+
+      const q = state.currentQuestionObj;
+      const isCorrect = selectedIdx === q.correct;
+
+      q.options.forEach((_, idx) => {
+        const btn = document.getElementById(`q-opt-${idx}`);
+        btn.disabled = true;
+        if (idx === q.correct) {
+          btn.classList.remove('border-slate-200', 'bg-slate-50');
+          btn.classList.add('border-emerald-500', 'bg-emerald-100', 'ring-2', 'ring-emerald-400');
+          btn.querySelector('span:first-child').classList.add('bg-emerald-600', 'text-white', 'border-emerald-600');
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.classList.remove('border-slate-200', 'bg-slate-50');
+          btn.classList.add('border-rose-500', 'bg-rose-100');
+          btn.querySelector('span:first-child').classList.add('bg-rose-600', 'text-white', 'border-rose-600');
+        } else {
+          btn.classList.add('opacity-55');
+        }
+      });
+
+      const fbBox = document.getElementById('quiz-feedback');
+      const fbIcon = document.getElementById('quiz-fb-icon');
+      const fbTitle = document.getElementById('quiz-fb-title');
+      const fbDesc = document.getElementById('quiz-fb-desc');
+
+      state.totalQuizAnswered++;
+      state.quizIndex++;
+
+      if (isCorrect) {
+        audioEngine.playCorrectSFX();
+        state.correctAnswers++;
+        state.score += 150;
+        if (state.hearts < 3) {
+          state.hearts++;
+        }
+        spawnCelebrationParticles(playerGroup.position, 0xfbbf24, 32);
+
+        fbBox.className = "rounded-2xl p-4 border-2 border-emerald-400 bg-emerald-50 text-emerald-950 space-y-3 animate-pop";
+        fbIcon.textContent = "🌟";
+        fbTitle.textContent = "Masya Allah, Jawabanmu Benar! (+150 Poin & Pemulihan Hati ❤️)";
+        fbDesc.textContent = q.explanation;
+      } else {
+        audioEngine.playWrongSFX();
+        fbBox.className = "rounded-2xl p-4 border-2 border-amber-400 bg-amber-50 text-amber-950 space-y-3 animate-pop";
+        fbIcon.textContent = "📖";
+        fbTitle.textContent = "Mari Simak Hikmah Materinya:";
+        fbDesc.innerHTML = `<strong>Jawaban Tepat:</strong> ${q.options[q.correct]}<br><span class="block mt-1">${q.explanation}</span>`;
+      }
+
+      fbBox.classList.remove('hidden');
+      updateHUD();
+    }
+
+    function resumeAfterQuiz() {
+      audioEngine.playMoveSFX();
+      document.getElementById('quiz-modal').classList.add('hidden');
+
+      if (state.quizIndex >= state.quizPool.length) {
+        finishGame();
+      } else {
+        state.status = 'playing';
+        // Tingkatkan sedikit kecepatan agar seru
+        state.speed = Math.min(0.38, state.speed + 0.012);
+      }
+    }
+
+    function finishGame() {
+      state.status = 'gameover';
+      audioEngine.playWinSFX();
+
+      const totalQ = Math.max(1, state.totalQuizAnswered);
+      const grade = Math.round((state.correctAnswers / totalQ) * 100);
+
+      let medal = "🏆";
+      let predicate = "Mumtaz! Teladan Akhlak Mulia";
+      if (state.hearts === 0 && state.correctAnswers < 2) {
+        medal = "🌱";
+        predicate = "Pejuang Ilmu Pantang Menyerah";
+      } else if (grade >= 85) {
+        medal = "👑";
+        predicate = "Mumtaz! Teladan Akhlak Mulia";
+      } else if (grade >= 65) {
+        medal = "🌟";
+        predicate = "Jayyid Jiddan! Santri Berakhlak Karimah";
+      } else {
+        medal = "📘";
+        predicate = "Santri Tekun Penuntut Ilmu";
+      }
+
+      document.getElementById('end-medal').textContent = medal;
+      document.getElementById('end-predicate').textContent = predicate;
+      document.getElementById('end-player-name').textContent = state.playerName;
+      document.getElementById('end-score').textContent = state.score;
+      document.getElementById('end-grade').textContent = grade;
+      document.getElementById('end-correct').textContent = `${state.correctAnswers}/${state.totalQuizAnswered}`;
+
+      document.getElementById('hud-overlay').classList.add('hidden');
+      document.getElementById('screen-end').classList.remove('hidden');
+    }
+
+    function returnToMenu() {
+      audioEngine.playMoveSFX();
+      state.status = 'menu';
+      document.getElementById('screen-end').classList.add('hidden');
+      document.getElementById('hud-overlay').classList.add('hidden');
+      document.getElementById('screen-start').classList.remove('hidden');
+    }
+
+    function openExitModal() {
+      if (state.status === 'playing') {
+        state.status = 'paused';
+      }
+      document.getElementById('exit-modal').classList.remove('hidden');
+    }
+
+    function closeExitModal() {
+      document.getElementById('exit-modal').classList.add('hidden');
+      if (state.status === 'paused') {
+        state.status = 'playing';
+      }
+    }
+
+    function confirmExitToMenu() {
+      document.getElementById('exit-modal').classList.add('hidden');
+      returnToMenu();
+    }
+
+
+    // =========================================================================
+    // BAGIAN F: LOOP ANIMASI UTAMA (60 FPS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      // Animasi Lingkungan Berjalan
+      const moveSpeed = (state.status === 'playing') ? state.speed : 0.08;
+
+      roadTiles.forEach(tile => {
+        tile.position.z += moveSpeed;
+        if (tile.position.z > 14) {
+          tile.position.z -= 18 * 8;
+        }
+      });
+
+      sceneryObjects.forEach(obj => {
+        obj.position.z += moveSpeed;
+        if (obj.position.z > 14) {
+          obj.position.z -= 16 * 9;
+        }
+      });
+
+      // Animasi Karakter Santri
+      if (playerGroup) {
+        // Gerak halus antar jalur X
+        playerGroup.position.x += (state.targetX - playerGroup.position.x) * 0.18;
+
+        // Fisika Lompat
+        if (state.isJumping) {
+          state.playerY += state.velocityY;
+          state.velocityY -= 0.016; // Gravitasi
+          if (state.playerY <= 0) {
+            state.playerY = 0;
+            state.velocityY = 0;
+            state.isJumping = false;
+          }
+        }
+        playerGroup.position.y = state.playerY;
+
+        // Ayunan Lengan & Kaki Berlari
+        const runSwing = Math.sin(elapsed * 11) * 0.55;
+        leftLeg.rotation.x = runSwing;
+        rightLeg.rotation.x = -runSwing;
+        leftArm.rotation.x = -runSwing * 0.8;
+        rightArm.rotation.x = runSwing * 0.8;
+      }
+
+      // Logika Item Interaktif Saat Bermain
+      if (state.status === 'playing') {
+        state.distanceTraveled += moveSpeed;
+        if (state.distanceTraveled >= state.nextSpawnDist) {
+          spawnRowItems();
+          state.nextSpawnDist = state.distanceTraveled + 15;
+        }
+
+        for (let i = interactiveItems.length - 1; i >= 0; i--) {
+          const item = interactiveItems[i];
+          item.position.z += moveSpeed;
+
+          // Rotasi Orb Cahaya
+          if (item.userData.type === 'hikmah_orb' || item.userData.type === 'bonus_orb') {
+            item.rotation.y += 0.04;
+            if (item.userData.ring) {
+              item.userData.ring.rotation.x += 0.05;
+            }
+          }
+
+          // Deteksi Tabrakan dengan Pemain
+          const dx = Math.abs(item.position.x - playerGroup.position.x);
+          const dz = Math.abs(item.position.z - playerGroup.position.z);
+
+          if (dx < 0.85 && dz < 0.9) {
+            if (item.userData.type === 'hikmah_orb' && !item.userData.collected) {
+              item.userData.collected = true;
+              audioEngine.playCollectOrbSFX();
+              spawnCelebrationParticles(item.position, 0xfbbf24, 24);
+              scene.remove(item);
+              interactiveItems.splice(i, 1);
+              openQuizGate();
+              continue;
+            } else if (item.userData.type === 'bonus_orb' && !item.userData.collected) {
+              item.userData.collected = true;
+              audioEngine.playCollectOrbSFX();
+              state.score += 50;
+              updateHUD();
+              showToast("+50 Poin Cahaya Kebaikan! ✨");
+              spawnCelebrationParticles(item.position, 0x34d399, 14);
+              scene.remove(item);
+              interactiveItems.splice(i, 1);
+              continue;
+            } else if (item.userData.type === 'bad_rock' && !item.userData.hit) {
+              // Bisa dilompati jika playerY > 1.25
+              if (state.playerY < 1.2) {
+                item.userData.hit = true;
+                audioEngine.playWrongSFX();
+                state.hearts = Math.max(0, state.hearts - 1);
+                updateHUD();
+                showToast(`Astaghfirullah! Hindari sifat tercela: ${item.userData.label}!`, true);
+                scene.remove(item);
+                interactiveItems.splice(i, 1);
+
+                if (state.hearts === 0) {
+                  finishGame();
+                }
+                continue;
+              }
+            }
+          }
+
+          // Hapus item yang sudah lewat belakang kamera
+          if (item.position.z > 12) {
+            scene.remove(item);
+            interactiveItems.splice(i, 1);
+          }
+        }
+      }
+
+      // Update Partikel Cahaya Emas & Zamrud
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.position.x += p.userData.vx;
+        p.position.y += p.userData.vy;
+        p.position.z += p.userData.vz;
+        p.userData.vy -= 0.008;
+        p.userData.life -= 0.025;
+        p.scale.setScalar(Math.max(0.01, p.userData.life));
+        if (p.userData.life <= 0) {
+          scene.remove(p);
+          particles.splice(i, 1);
+        }
+      }
+
+      // Kamera Dinamis Mengikuti Santri & Sudut Pandang Pengguna
+      const camDist = 7.2;
+      const camX = (playerGroup.position.x * 0.45) + Math.sin(state.cameraYaw) * camDist;
+      const camY = 3.6 + Math.sin(state.cameraPitch) * 3.0;
+      const camZ = 2 + Math.cos(state.cameraYaw) * camDist;
+
+      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.1);
+      camera.lookAt(playerGroup.position.x * 0.3, 1.5, -10);
+
+      renderer.render(scene, camera);
+    }
+
+    // Mulai Inisialisasi & Animasi saat Window Onload
+    window.onload = function () {
+      initThreeJS();
+      animate();
+    };
+  </script>
+</body>
+</html>
